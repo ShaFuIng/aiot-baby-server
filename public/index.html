@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ESP32 感測資料監控</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="container">
+    <h1>ESP32 感測資料監控</h1>
+
+    <div class="card">
+      <h2>DHT22 / AM2302</h2>
+      <p>溫度（Temperature）：<span id="temperature">--</span> °C</p>
+      <p>濕度（Humidity）：<span id="humidity">--</span> %</p>
+    </div>
+
+    <div class="card">
+      <h2>MPU6050 - 加速度（Accelerometer）</h2>
+      <p>ax：<span id="ax">--</span></p>
+      <p>ay：<span id="ay">--</span></p>
+      <p>az：<span id="az">--</span></p>
+    </div>
+
+    <div class="card">
+      <h2>MPU6050 - 角速度（Gyroscope）</h2>
+      <p>gx：<span id="gx">--</span></p>
+      <p>gy：<span id="gy">--</span></p>
+      <p>gz：<span id="gz">--</span></p>
+    </div>
+
+    <div class="card">
+      <h2>更新時間</h2>
+      <p><span id="timestamp">--</span></p>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
