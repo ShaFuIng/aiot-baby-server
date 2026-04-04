@@ -2,9 +2,20 @@
 const path = require("path");
 const fs = require("fs");
 const Database = require("better-sqlite3");
+const { analyzePostureFromRows, buildPostureHistory } = require("./services/postureService");
 
 const app = express();
 const PORT = 3000;
+
+const HISTORY_RANGES = {
+  "5m": { key: "5m", label: "最近 5 分鐘", minutes: 5 },
+  "15m": { key: "15m", label: "最近 15 分鐘", minutes: 15 },
+  "30m": { key: "30m", label: "最近 30 分鐘", minutes: 30 },
+  "1h": { key: "1h", label: "最近 1 小時", minutes: 60 },
+  "4h": { key: "4h", label: "最近 4 小時", minutes: 240 }
+};
+
+const HISTORY_RANGE_LIST = Object.values(HISTORY_RANGES);
 
 app.use(express.json());
 app.use(express.static("public"));
@@ -88,7 +99,7 @@ const pruneOldHistoryStmt = db.prepare(`
   WHERE datetime(timestamp) < datetime('now', '-72 hours')
 `);
 
-const getHistoryStmt = db.prepare(`
+const getHistoryByOffsetStmt = db.prepare(`
   SELECT
     timestamp,
     temperature,
@@ -103,6 +114,74 @@ const getHistoryStmt = db.prepare(`
   WHERE datetime(timestamp) >= datetime('now', ?)
   ORDER BY datetime(timestamp) ASC
 `);
+
+const getRecentSensorRowsStmt = db.prepare(`
+  SELECT
+    timestamp,
+    temperature,
+    humidity,
+    ax,
+    ay,
+    az,
+    gx,
+    gy,
+    gz
+  FROM sensor_history
+  ORDER BY datetime(timestamp) DESC
+  LIMIT ?
+`);
+
+function rowToHistoryItem(row) {
+  return {
+    timestamp: row.timestamp,
+    dht22: {
+      temperature: row.temperature,
+      humidity: row.humidity
+    },
+    mpu6050: {
+      ax: row.ax,
+      ay: row.ay,
+      az: row.az,
+      gx: row.gx,
+      gy: row.gy,
+      gz: row.gz
+    }
+  };
+}
+
+function resolveHistoryRange(query) {
+  const range = typeof query.range === "string" ? query.range.trim() : "";
+  if (HISTORY_RANGES[range]) {
+    return HISTORY_RANGES[range];
+  }
+
+  const rawMinutes = Number(query.minutes);
+  if (Number.isFinite(rawMinutes) && rawMinutes > 0) {
+    const minutes = Math.min(Math.round(rawMinutes), 72 * 60);
+    return {
+      key: `${minutes}m`,
+      label: `最近 ${minutes} 分鐘`,
+      minutes
+    };
+  }
+
+  const rawHours = Number(query.hours);
+  if (Number.isFinite(rawHours) && rawHours > 0) {
+    const minutes = Math.min(Math.round(rawHours * 60), 72 * 60);
+    return {
+      key: `${rawHours}h`,
+      label: `最近 ${rawHours} 小時`,
+      minutes
+    };
+  }
+
+  return HISTORY_RANGES["4h"];
+}
+
+function toOffsetByMinutes(minutes) {
+  const safeMinutes = Math.max(1, Math.min(Number(minutes) || 240, 72 * 60));
+  return `-${safeMinutes} minutes`;
+}
 
 // ESP32 最新感測資料
 let latestSensorData = {
@@ -235,31 +314,52 @@ app.get("/api/latest-system-status", (req, res) => {
   res.json(latestSystemStatus);
 });
 
+app.get("/api/history/ranges", (req, res) => {
+  res.json({
+    defaultRange: "4h",
+    ranges: HISTORY_RANGE_LIST
+  });
+});
+
 app.get("/api/history", (req, res) => {
-  const rawHours = Number(req.query.hours);
-  const hours = Number.isFinite(rawHours) && rawHours > 0 ? Math.min(rawHours, 72) : 4;
-  const offset = `-${hours} hours`;
-
-  const rows = getHistoryStmt.all(offset);
-
-  const items = rows.map((row) => ({
-    timestamp: row.timestamp,
-    dht22: {
-      temperature: row.temperature,
-      humidity: row.humidity
-    },
-    mpu6050: {
-      ax: row.ax,
-      ay: row.ay,
-      az: row.az,
-      gx: row.gx,
-      gy: row.gy,
-      gz: row.gz
-    }
-  }));
+  const resolved = resolveHistoryRange(req.query);
+  const rows = getHistoryByOffsetStmt.all(toOffsetByMinutes(resolved.minutes));
+  const items = rows.map(rowToHistoryItem);
 
   res.json({
-    hours,
+    range: resolved.key,
+    label: resolved.label,
+    minutes: resolved.minutes,
+    count: items.length,
+    items
+  });
+});
+
+app.get("/api/posture/current", (req, res) => {
+  const requestedWindow = Number(req.query.window);
+  const windowSize = Number.isFinite(requestedWindow)
+    ? Math.max(4, Math.min(Math.round(requestedWindow), 60))
+    : 12;
+
+  const rows = getRecentSensorRowsStmt.all(windowSize).reverse();
+  const result = analyzePostureFromRows(rows);
+
+  res.json(result);
+});
+
+app.get("/api/posture/history", (req, res) => {
+  const resolved = resolveHistoryRange(req.query);
+  const rows = getHistoryByOffsetStmt.all(toOffsetByMinutes(resolved.minutes));
+  const items = buildPostureHistory(rows, {
+    windowSize: 8,
+    stride: 3,
+    maxPoints: 80
+  });
+
+  res.json({
+    range: resolved.key,
+    label: resolved.label,
+    minutes: resolved.minutes,
     count: items.length,
     items
   });

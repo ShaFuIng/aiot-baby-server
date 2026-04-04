@@ -1,5 +1,7 @@
 ﻿const rawDataEl = document.getElementById("rawData");
 const systemStatusEl = document.getElementById("systemStatus");
+const postureCurrentEl = document.getElementById("postureCurrent");
+const postureHistoryEl = document.getElementById("postureHistory");
 const historyRowsEl = document.getElementById("historyRows");
 
 function renderJson(el, data) {
@@ -35,24 +37,33 @@ function renderHistory(items) {
 
 async function refresh() {
   try {
-    const [rawRes, statusRes, historyRes] = await Promise.all([
+    const [rawRes, statusRes, historyRes, postureCurrentRes, postureHistoryRes] = await Promise.all([
       fetch("/api/latest-sensor-data"),
       fetch("/api/latest-system-status"),
-      fetch("/api/history?hours=4")
+      fetch("/api/history?range=4h"),
+      fetch("/api/posture/current"),
+      fetch("/api/posture/history?range=4h")
     ]);
 
-    const [rawData, statusData, historyData] = await Promise.all([
+    const [rawData, statusData, historyData, postureCurrent, postureHistory] = await Promise.all([
       rawRes.json(),
       statusRes.json(),
-      historyRes.json()
+      historyRes.json(),
+      postureCurrentRes.json(),
+      postureHistoryRes.json()
     ]);
 
     renderJson(rawDataEl, rawData);
     renderJson(systemStatusEl, statusData);
+    renderJson(postureCurrentEl, postureCurrent);
+    renderJson(postureHistoryEl, postureHistory);
     renderHistory(historyData.items || []);
   } catch (error) {
-    rawDataEl.textContent = `讀取失敗: ${error.message}`;
-    systemStatusEl.textContent = `讀取失敗: ${error.message}`;
+    const msg = `讀取失敗: ${error.message}`;
+    rawDataEl.textContent = msg;
+    systemStatusEl.textContent = msg;
+    postureCurrentEl.textContent = msg;
+    postureHistoryEl.textContent = msg;
     historyRowsEl.innerHTML = '<tr><td colspan="6">讀取失敗</td></tr>';
   }
 }

@@ -1,13 +1,14 @@
 ﻿:root {
-  --bg-top: #f4f9f8;
-  --bg-bottom: #e6f1ee;
+  --bg-top: #f2f8f6;
+  --bg-bottom: #dfece8;
   --panel: #ffffff;
-  --ink: #103a3a;
-  --subtle: #4d6d6d;
+  --ink: #153b38;
+  --subtle: #5a7672;
   --accent: #1f9d8d;
   --accent-2: #0f6f8f;
   --warning: #cc4b37;
   --line: #d4e5e1;
+  --tab-bg: #edf4f2;
 }
 
 * {
@@ -18,18 +19,21 @@ body {
   margin: 0;
   font-family: "Segoe UI", "Noto Sans TC", sans-serif;
   color: var(--ink);
-  background: linear-gradient(180deg, var(--bg-top), var(--bg-bottom));
+  background:
+    radial-gradient(circle at 8% 10%, rgba(31, 157, 141, 0.12), transparent 34%),
+    radial-gradient(circle at 92% 2%, rgba(15, 111, 143, 0.1), transparent 30%),
+    linear-gradient(180deg, var(--bg-top), var(--bg-bottom));
   min-height: 100vh;
 }
 
 .demo-shell,
 .debug-shell {
-  width: min(980px, 92vw);
+  width: min(1040px, 93vw);
   margin: 24px auto 40px;
 }
 
 .hero {
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
 
 .hero h1 {
@@ -45,7 +49,38 @@ body {
 .debug-link {
   color: var(--accent-2);
   text-decoration: none;
-  font-weight: 600;
+  font-weight: 700;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.tab {
+  border: 1px solid var(--line);
+  background: var(--tab-bg);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tab.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.tab-panel {
+  display: none;
+}
+
+.tab-panel.active {
+  display: block;
 }
 
 .status-grid {
@@ -61,6 +96,7 @@ body {
   border-radius: 16px;
   padding: 14px;
   box-shadow: 0 8px 24px rgba(31, 63, 63, 0.08);
+  margin-bottom: 14px;
 }
 
 .panel h2 {
@@ -94,12 +130,45 @@ body {
   color: var(--warning);
 }
 
+.control-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.range-buttons {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.range-btn {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f7fbfa;
+  color: var(--ink);
+  padding: 7px 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.range-btn.active {
+  background: #153b38;
+  border-color: #153b38;
+  color: #ffffff;
+}
+
 .chart-panel canvas {
   width: 100%;
   height: auto;
   border-radius: 10px;
   border: 1px solid #ebf2ef;
   background: #fcfffe;
+}
+
+.muted {
+  color: var(--subtle);
 }
 
 .debug-grid {
@@ -116,7 +185,7 @@ pre {
   background: #0f2730;
   color: #e7fbff;
   overflow: auto;
-  max-height: 300px;
+  max-height: 320px;
 }
 
 .table-wrap {
@@ -137,12 +206,17 @@ td {
   white-space: nowrap;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 720px) {
   .metric {
-    font-size: 25px;
+    font-size: 24px;
   }
 
   .metric.small {
     font-size: 16px;
+  }
+
+  .control-panel {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }

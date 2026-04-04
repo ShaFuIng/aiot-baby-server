@@ -10,3 +10,6 @@ data/
 *.clean.html
 *.clean.js
 *.clean.css
+index.clean.html
+script.clean.js
+server.clean.js

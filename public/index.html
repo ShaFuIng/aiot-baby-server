@@ -10,32 +10,94 @@
   <main class="demo-shell">
     <header class="hero">
       <h1>智慧奶嘴 即時 Demo</h1>
-      <p>本地 ESP32 即時資料展示</p>
+      <p>本地 ESP32 即時資料與姿態分析</p>
       <a class="debug-link" href="/debug">前往 Debug 頁面</a>
     </header>
 
-    <section class="status-grid">
+    <section class="tabs" id="tabButtons">
+      <button class="tab active" type="button" data-tab="overview">總覽</button>
+      <button class="tab" type="button" data-tab="env">溫濕度</button>
+      <button class="tab" type="button" data-tab="posture">姿態 / 動作</button>
+      <button class="tab" type="button" data-tab="debug">Debug</button>
+    </section>
+
+    <section class="tab-panel active" data-tab-panel="overview">
+      <section class="status-grid">
+        <article class="panel">
+          <h2>目前姿態</h2>
+          <p id="postureLabel" class="metric">判定中</p>
+        </article>
+        <article class="panel">
+          <h2>目前溫度</h2>
+          <p class="metric"><span id="temperature">--</span><span class="unit">°C</span></p>
+        </article>
+        <article class="panel">
+          <h2>目前濕度</h2>
+          <p class="metric"><span id="humidity">--</span><span class="unit">%</span></p>
+        </article>
+        <article class="panel">
+          <h2>連線狀態</h2>
+          <p id="onlineStatus" class="metric">離線</p>
+        </article>
+        <article class="panel">
+          <h2>最後更新</h2>
+          <p id="lastUpdate" class="metric small">--</p>
+        </article>
+        <article class="panel">
+          <h2>姿態信心值</h2>
+          <p id="postureConfidence" class="metric small">--</p>
+        </article>
+      </section>
+    </section>
+
+    <section class="tab-panel" data-tab-panel="env">
+      <section class="panel control-panel">
+        <h2>時間範圍</h2>
+        <div id="rangeButtons" class="range-buttons"></div>
+      </section>
+
+      <section class="panel chart-panel">
+        <h2 id="tempChartTitle">溫度趨勢</h2>
+        <canvas id="tempChart" width="920" height="280"></canvas>
+      </section>
+
+      <section class="panel chart-panel">
+        <h2 id="humidityChartTitle">濕度趨勢</h2>
+        <canvas id="humidityChart" width="920" height="280"></canvas>
+      </section>
+    </section>
+
+    <section class="tab-panel" data-tab-panel="posture">
+      <section class="status-grid">
+        <article class="panel">
+          <h2>姿態判定</h2>
+          <p id="postureMain" class="metric">判定中</p>
+        </article>
+        <article class="panel">
+          <h2>穩定性</h2>
+          <p id="postureStable" class="metric small">--</p>
+        </article>
+        <article class="panel">
+          <h2>分析樣本數</h2>
+          <p id="postureSamples" class="metric small">--</p>
+        </article>
+      </section>
       <article class="panel">
-        <h2>目前姿態</h2>
-        <p id="posture" class="metric">判定中</p>
-      </article>
-      <article class="panel">
-        <h2>目前溫度</h2>
-        <p class="metric"><span id="temperature">--</span><span class="unit">°C</span></p>
-      </article>
-      <article class="panel">
-        <h2>連線狀態</h2>
-        <p id="onlineStatus" class="metric">離線</p>
-      </article>
-      <article class="panel">
-        <h2>最後更新</h2>
-        <p id="lastUpdate" class="metric small">--</p>
+        <h2>姿態分析摘要</h2>
+        <pre id="postureRaw">載入中...</pre>
       </article>
     </section>
 
-    <section class="panel chart-panel">
-      <h2>溫度趨勢（最近 4 小時）</h2>
-      <canvas id="tempChart" width="920" height="280"></canvas>
+    <section class="tab-panel" data-tab-panel="debug">
+      <article class="panel">
+        <h2>Debug 快速入口</h2>
+        <p class="muted">完整 raw data / system status 請使用專用 debug 頁面。</p>
+        <a class="debug-link" href="/debug">開啟 /debug</a>
+      </article>
+      <article class="panel">
+        <h2>首頁 API 摘要</h2>
+        <pre id="homeApiSnapshot">載入中...</pre>
+      </article>
     </section>
   </main>
 
