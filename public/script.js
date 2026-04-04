@@ -1,4 +1,4 @@
-async function fetchLatestSensorData() {
+﻿async function fetchLatestSensorData() {
   try {
     const response = await fetch("/api/latest-sensor-data");
     const data = await response.json();
@@ -16,12 +16,9 @@ async function fetchLatestSensorData() {
 
     document.getElementById("timestamp").textContent = data.timestamp ?? "--";
   } catch (error) {
-    console.error("取得感測資料失敗：", error);
+    console.error("讀取感測資料失敗：", error);
   }
 }
 
-// 網頁一打開先抓一次
 fetchLatestSensorData();
-
-// 每 1 秒更新一次
 setInterval(fetchLatestSensorData, 1000);

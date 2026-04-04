@@ -1,14 +1,12 @@
-const express = require("express");
-const app = express();
+﻿const express = require("express");
 
+const app = express();
 const PORT = 3000;
 
 app.use(express.json());
 app.use(express.static("public"));
 
-// ==================================================
-// 最新感測資料
-// ==================================================
+// ESP32 最新感測資料
 let latestSensorData = {
   mpu6050: {
     ax: null,
@@ -25,9 +23,7 @@ let latestSensorData = {
   timestamp: null
 };
 
-// ==================================================
-// 最新系統狀態
-// ==================================================
+// ESP32 最新系統狀態
 let latestSystemStatus = {
   level: "info",
   message: "system init",
@@ -41,25 +37,19 @@ let latestSystemStatus = {
   timestamp: null
 };
 
-// ==================================================
-// 追蹤是否太久沒收到資料
-// ==================================================
+// 最近一次收到感測資料的時間
 let lastSensorDataReceivedAt = Date.now();
 
-// 首頁測試
 app.get("/", (req, res) => {
-  res.send("伺服器正常運作中！");
+  res.send("ESP32 本地伺服器運作中");
 });
 
-// ==================================================
-// POST /api/sensor-data
-// ==================================================
 app.post("/api/sensor-data", (req, res) => {
   const data = req.body;
 
   console.log("\n========== 收到感測資料 ==========");
   console.log(JSON.stringify(data, null, 2));
-  console.log("==================================");
+  console.log("=========================================");
 
   latestSensorData = {
     mpu6050: {
@@ -86,16 +76,10 @@ app.post("/api/sensor-data", (req, res) => {
   });
 });
 
-// ==================================================
-// GET /api/latest-sensor-data
-// ==================================================
 app.get("/api/latest-sensor-data", (req, res) => {
   res.json(latestSensorData);
 });
 
-// ==================================================
-// POST /api/system-status
-// ==================================================
 app.post("/api/system-status", (req, res) => {
   const data = req.body;
 
@@ -123,7 +107,7 @@ app.post("/api/system-status", (req, res) => {
   console.log("restartReason   :", latestSystemStatus.restartReason);
   console.log("ip              :", latestSystemStatus.ip);
   console.log("timestamp       :", latestSystemStatus.timestamp);
-  console.log("==================================");
+  console.log("===========================================");
 
   res.json({
     success: true,
@@ -132,29 +116,23 @@ app.post("/api/system-status", (req, res) => {
   });
 });
 
-// ==================================================
-// GET /api/latest-system-status
-// ==================================================
 app.get("/api/latest-system-status", (req, res) => {
   res.json(latestSystemStatus);
 });
 
-// ==================================================
-// 每 5 秒檢查有沒有太久沒收到 sensor-data
-// ==================================================
+// 超過 10 秒未收到感測資料時輸出警告
 setInterval(() => {
   const now = Date.now();
   const diff = now - lastSensorDataReceivedAt;
 
   if (diff > 10000) {
     console.log("\n********** 警告 **********");
-    console.log(`已經 ${diff} ms 沒收到 sensor-data`);
-    console.log("ESP32 可能斷線、重啟中、或 HTTP 上傳失敗");
-    console.log("**************************");
+    console.log(`已 ${diff} ms 未收到 sensor-data`);
+    console.log("ESP32 可能離線、重啟，或 HTTP 傳送失敗");
+    console.log("*****************************");
   }
 }, 5000);
 
-// 啟動伺服器
-app.listen(PORT, () => {
-  console.log(`Server running at http://localhost:${PORT}`);
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`Server running on port ${PORT}`);
 });
