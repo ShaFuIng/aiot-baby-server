@@ -1,0 +1,53 @@
+﻿<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>智慧奶嘴 Debug</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="debug-shell">
+    <header class="hero">
+      <h1>Debug Console</h1>
+      <p>查看目前 API 內容與近期歷史資料</p>
+      <a class="debug-link" href="/">回到首頁 Demo</a>
+    </header>
+
+    <section class="debug-grid">
+      <article class="panel">
+        <h2>最新 raw data</h2>
+        <pre id="rawData">載入中...</pre>
+      </article>
+
+      <article class="panel">
+        <h2>最新 system status</h2>
+        <pre id="systemStatus">載入中...</pre>
+      </article>
+    </section>
+
+    <section class="panel">
+      <h2>最近歷史資料（最多 20 筆）</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>時間</th>
+              <th>溫度</th>
+              <th>濕度</th>
+              <th>ax</th>
+              <th>ay</th>
+              <th>az</th>
+            </tr>
+          </thead>
+          <tbody id="historyRows">
+            <tr><td colspan="6">載入中...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="debug.js"></script>
+</body>
+</html>

@@ -3,38 +3,41 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ESP32 感測資料儀表板</title>
+  <title>智慧奶嘴 Demo</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="container">
-    <h1>ESP32 感測資料儀表板</h1>
+  <main class="demo-shell">
+    <header class="hero">
+      <h1>智慧奶嘴 即時 Demo</h1>
+      <p>本地 ESP32 即時資料展示</p>
+      <a class="debug-link" href="/debug">前往 Debug 頁面</a>
+    </header>
 
-    <div class="card">
-      <h2>DHT22 / AM2302</h2>
-      <p>溫度：<span id="temperature">--</span> °C</p>
-      <p>濕度：<span id="humidity">--</span> %</p>
-    </div>
+    <section class="status-grid">
+      <article class="panel">
+        <h2>目前姿態</h2>
+        <p id="posture" class="metric">判定中</p>
+      </article>
+      <article class="panel">
+        <h2>目前溫度</h2>
+        <p class="metric"><span id="temperature">--</span><span class="unit">°C</span></p>
+      </article>
+      <article class="panel">
+        <h2>連線狀態</h2>
+        <p id="onlineStatus" class="metric">離線</p>
+      </article>
+      <article class="panel">
+        <h2>最後更新</h2>
+        <p id="lastUpdate" class="metric small">--</p>
+      </article>
+    </section>
 
-    <div class="card">
-      <h2>MPU6050 - 加速度計</h2>
-      <p>ax: <span id="ax">--</span></p>
-      <p>ay: <span id="ay">--</span></p>
-      <p>az: <span id="az">--</span></p>
-    </div>
-
-    <div class="card">
-      <h2>MPU6050 - 陀螺儀</h2>
-      <p>gx: <span id="gx">--</span></p>
-      <p>gy: <span id="gy">--</span></p>
-      <p>gz: <span id="gz">--</span></p>
-    </div>
-
-    <div class="card">
-      <h2>資料時間</h2>
-      <p><span id="timestamp">--</span></p>
-    </div>
-  </div>
+    <section class="panel chart-panel">
+      <h2>溫度趨勢（最近 4 小時）</h2>
+      <canvas id="tempChart" width="920" height="280"></canvas>
+    </section>
+  </main>
 
   <script src="script.js"></script>
 </body>

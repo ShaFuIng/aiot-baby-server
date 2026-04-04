@@ -1,10 +1,108 @@
 ﻿const express = require("express");
+const path = require("path");
+const fs = require("fs");
+const Database = require("better-sqlite3");
 
 const app = express();
 const PORT = 3000;
 
 app.use(express.json());
 app.use(express.static("public"));
+
+const dbFilePath = process.env.SQLITE_DB_PATH
+  ? path.resolve(process.env.SQLITE_DB_PATH)
+  : path.join(__dirname, "data", "esp32-history.db");
+
+function openDatabase() {
+  try {
+    fs.mkdirSync(path.dirname(dbFilePath), { recursive: true });
+
+    const journalPath = `${dbFilePath}-journal`;
+    if (fs.existsSync(journalPath)) {
+      try {
+        fs.unlinkSync(journalPath);
+      } catch (error) {
+        console.warn(`Could not remove stale journal file: ${error.message}`);
+      }
+    }
+
+    const fileDb = new Database(dbFilePath);
+    fileDb.pragma("journal_mode = WAL");
+    return { db: fileDb, location: dbFilePath };
+  } catch (error) {
+    console.warn(
+      `SQLite file DB unavailable, fallback to in-memory DB: ${error.message}`
+    );
+    return { db: new Database(":memory:"), location: ":memory:" };
+  }
+}
+
+let { db, location: dbLocation } = openDatabase();
+
+const createSensorHistoryTableSQL = `
+  CREATE TABLE IF NOT EXISTS sensor_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    timestamp TEXT NOT NULL,
+    temperature REAL,
+    humidity REAL,
+    ax REAL,
+    ay REAL,
+    az REAL,
+    gx REAL,
+    gy REAL,
+    gz REAL
+  )
+`;
+
+try {
+  db.exec(createSensorHistoryTableSQL);
+} catch (error) {
+  if (dbLocation !== ":memory:") {
+    console.warn(
+      `SQLite file DB init failed, fallback to in-memory DB: ${error.message}`
+    );
+    db = new Database(":memory:");
+    dbLocation = ":memory:";
+    db.exec(createSensorHistoryTableSQL);
+  } else {
+    throw error;
+  }
+}
+
+const insertSensorHistoryStmt = db.prepare(`
+  INSERT INTO sensor_history (
+    timestamp,
+    temperature,
+    humidity,
+    ax,
+    ay,
+    az,
+    gx,
+    gy,
+    gz
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+`);
+
+const pruneOldHistoryStmt = db.prepare(`
+  DELETE FROM sensor_history
+  WHERE datetime(timestamp) < datetime('now', '-72 hours')
+`);
+
+const getHistoryStmt = db.prepare(`
+  SELECT
+    timestamp,
+    temperature,
+    humidity,
+    ax,
+    ay,
+    az,
+    gx,
+    gy,
+    gz
+  FROM sensor_history
+  WHERE datetime(timestamp) >= datetime('now', ?)
+  ORDER BY datetime(timestamp) ASC
+`);
 
 // ESP32 最新感測資料
 let latestSensorData = {
@@ -41,7 +139,11 @@ let latestSystemStatus = {
 let lastSensorDataReceivedAt = Date.now();
 
 app.get("/", (req, res) => {
-  res.send("ESP32 本地伺服器運作中");
+  res.sendFile(path.join(__dirname, "public", "index.html"));
+});
+
+app.get("/debug", (req, res) => {
+  res.sendFile(path.join(__dirname, "public", "debug.html"));
 });
 
 app.post("/api/sensor-data", (req, res) => {
@@ -66,6 +168,19 @@ app.post("/api/sensor-data", (req, res) => {
     },
     timestamp: new Date().toISOString()
   };
+
+  insertSensorHistoryStmt.run(
+    latestSensorData.timestamp,
+    latestSensorData.dht22.temperature,
+    latestSensorData.dht22.humidity,
+    latestSensorData.mpu6050.ax,
+    latestSensorData.mpu6050.ay,
+    latestSensorData.mpu6050.az,
+    latestSensorData.mpu6050.gx,
+    latestSensorData.mpu6050.gy,
+    latestSensorData.mpu6050.gz
+  );
+  pruneOldHistoryStmt.run();
 
   lastSensorDataReceivedAt = Date.now();
 
@@ -120,6 +235,36 @@ app.get("/api/latest-system-status", (req, res) => {
   res.json(latestSystemStatus);
 });
 
+app.get("/api/history", (req, res) => {
+  const rawHours = Number(req.query.hours);
+  const hours = Number.isFinite(rawHours) && rawHours > 0 ? Math.min(rawHours, 72) : 4;
+  const offset = `-${hours} hours`;
+
+  const rows = getHistoryStmt.all(offset);
+
+  const items = rows.map((row) => ({
+    timestamp: row.timestamp,
+    dht22: {
+      temperature: row.temperature,
+      humidity: row.humidity
+    },
+    mpu6050: {
+      ax: row.ax,
+      ay: row.ay,
+      az: row.az,
+      gx: row.gx,
+      gy: row.gy,
+      gz: row.gz
+    }
+  }));
+
+  res.json({
+    hours,
+    count: items.length,
+    items
+  });
+});
+
 // 超過 10 秒未收到感測資料時輸出警告
 setInterval(() => {
   const now = Date.now();
@@ -135,4 +280,5 @@ setInterval(() => {
 
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`Server running on port ${PORT}`);
+  console.log(`SQLite DB: ${dbLocation}`);
 });
