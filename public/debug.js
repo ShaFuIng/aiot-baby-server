@@ -3,6 +3,7 @@ const systemStatusEl = document.getElementById("systemStatus");
 const postureCurrentEl = document.getElementById("postureCurrent");
 const postureHistoryEl = document.getElementById("postureHistory");
 const historyRowsEl = document.getElementById("historyRows");
+const debugRefreshInfoEl = document.getElementById("debugRefreshInfo");
 
 function renderJson(el, data) {
   el.textContent = JSON.stringify(data, null, 2);
@@ -58,6 +59,9 @@ async function refresh() {
     renderJson(postureCurrentEl, postureCurrent);
     renderJson(postureHistoryEl, postureHistory);
     renderHistory(historyData.items || []);
+
+    debugRefreshInfoEl.textContent = `最近刷新: ${new Date().toLocaleTimeString()}`;
+    debugRefreshInfoEl.classList.remove("status-chip-warning");
   } catch (error) {
     const msg = `讀取失敗: ${error.message}`;
     rawDataEl.textContent = msg;
@@ -65,6 +69,9 @@ async function refresh() {
     postureCurrentEl.textContent = msg;
     postureHistoryEl.textContent = msg;
     historyRowsEl.innerHTML = '<tr><td colspan="6">讀取失敗</td></tr>';
+
+    debugRefreshInfoEl.textContent = "刷新失敗";
+    debugRefreshInfoEl.classList.add("status-chip-warning");
   }
 }
 

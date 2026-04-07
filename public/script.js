@@ -3,17 +3,35 @@ const humidityEl = document.getElementById("humidity");
 const statusEl = document.getElementById("onlineStatus");
 const lastUpdateEl = document.getElementById("lastUpdate");
 
+const heroOnlineChipEl = document.getElementById("heroOnlineChip");
+const heroRangeChipEl = document.getElementById("heroRangeChip");
+
 const coreStatusCardEl = document.getElementById("coreStatusCard");
 const postureLabelEl = document.getElementById("postureLabel");
 const postureBadgeEl = document.getElementById("postureBadge");
 const postureSummaryEl = document.getElementById("postureSummary");
 const postureConfidenceEl = document.getElementById("postureConfidence");
 const postureSamplesOverviewEl = document.getElementById("postureSamplesOverview");
-
-const postureMainEl = document.getElementById("postureMain");
 const postureStableEl = document.getElementById("postureStable");
-const postureSamplesEl = document.getElementById("postureSamples");
-const postureRawEl = document.getElementById("postureRaw");
+const postureHistoryMainEl = document.getElementById("postureHistoryMain");
+const dataFlowRateEl = document.getElementById("dataFlowRate");
+
+const confidenceRingEl = document.getElementById("confidenceRing");
+const confidenceRingValueEl = document.getElementById("confidenceRingValue");
+
+const systemLevelBadgeEl = document.getElementById("systemLevelBadge");
+const systemMessageEl = document.getElementById("systemMessage");
+const wifiStatusEl = document.getElementById("wifiStatus");
+const httpFailCountEl = document.getElementById("httpFailCount");
+const dhtFailCountEl = document.getElementById("dhtFailCount");
+const freeHeapEl = document.getElementById("freeHeap");
+const transmissionScoreTextEl = document.getElementById("transmissionScoreText");
+const sensorScoreTextEl = document.getElementById("sensorScoreText");
+const transmissionScoreBarEl = document.getElementById("transmissionScoreBar");
+const sensorScoreBarEl = document.getElementById("sensorScoreBar");
+
+const distributionTotalEl = document.getElementById("distributionTotal");
+const postureDistributionEl = document.getElementById("postureDistribution");
 const postureTimelineEl = document.getElementById("postureTimeline");
 const postureTimelineSummaryEl = document.getElementById("postureTimelineSummary");
 
@@ -37,20 +55,31 @@ const POSTURE_KEYS = [
   "unknown"
 ];
 
+const POSTURE_META = {
+  lying_supine: { label: "仰躺", color: "#38c793" },
+  upright: { label: "坐姿/站姿", color: "#2ebf86" },
+  side_left: { label: "左側身", color: "#f0b63f" },
+  side_right: { label: "右側身", color: "#e3a935" },
+  prone: { label: "趴姿", color: "#f56b6b" },
+  moving: { label: "移動中", color: "#4f96ff" },
+  unknown: { label: "判定中", color: "#8791a8" }
+};
+
 const POSTURE_SUMMARY_MAP = {
-  lying_supine: "姿態平穩，符合仰躺狀態。",
-  upright: "目前為坐姿或站姿，請持續觀察活動狀態。",
-  side_left: "目前呈左側身，建議持續留意是否維持過久。",
-  side_right: "目前呈右側身，建議持續留意是否維持過久。",
-  prone: "偵測到趴姿，屬於需要優先關注的姿態。",
-  moving: "目前動作幅度較大，系統暫以移動中處理。",
-  unknown: "訊號不足或姿態過渡中，暫時無法穩定判定。"
+  lying_supine: "姿態平穩，符合仰躺狀態，可視為較安全姿勢。",
+  upright: "目前為坐姿或站姿，代表活動中，建議持續觀察。",
+  side_left: "目前呈左側身，請留意是否長時間維持同側姿態。",
+  side_right: "目前呈右側身，請留意是否長時間維持同側姿態。",
+  prone: "偵測到趴姿，屬高優先關注狀態。",
+  moving: "目前動作幅度較高，系統以移動中處理。",
+  unknown: "訊號不足或姿態切換中，暫時無法穩定判定。"
 };
 
 const state = {
   selectedRange: "4h",
   ranges: [],
   latestSensorData: null,
+  latestSystemStatus: null,
   postureCurrent: null,
   latestHistory: [],
   postureHistory: []
@@ -67,11 +96,37 @@ function formatMetric(value, digits = 1) {
   return num.toFixed(digits);
 }
 
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
+function postureDisplayLabel(postureKey) {
+  return POSTURE_META[postureKey]?.label || POSTURE_META.unknown.label;
+}
+
+function getCurrentRangeMeta() {
+  return state.ranges.find((item) => item.key === state.selectedRange);
+}
+
+function clearPostureClasses(el) {
+  if (!el) return;
+  POSTURE_KEYS.forEach((key) => el.classList.remove(`posture-${key}`));
+}
+
+function applyPostureClass(el, postureKey) {
+  if (!el) return;
+  const safeKey = POSTURE_KEYS.includes(postureKey) ? postureKey : "unknown";
+  clearPostureClasses(el);
+  el.classList.add(`posture-${safeKey}`);
+}
+
 function updateOnlineStatus(timestamp) {
   if (!timestamp) {
     statusEl.textContent = "離線";
     statusEl.classList.add("offline");
     statusEl.classList.remove("online");
+    heroOnlineChipEl.textContent = "資料串流中斷";
+    heroOnlineChipEl.classList.add("status-chip-warning");
     return;
   }
 
@@ -81,6 +136,79 @@ function updateOnlineStatus(timestamp) {
   statusEl.textContent = isOnline ? "在線" : "離線";
   statusEl.classList.toggle("online", isOnline);
   statusEl.classList.toggle("offline", !isOnline);
+
+  heroOnlineChipEl.textContent = isOnline ? "資料串流正常" : "資料串流中斷";
+  heroOnlineChipEl.classList.toggle("status-chip-warning", !isOnline);
+}
+
+function renderConfidenceRing(confidence) {
+  const safe = Number.isFinite(confidence) ? clamp(confidence, 0, 1) : null;
+  const percent = safe === null ? 0 : Math.round(safe * 100);
+
+  confidenceRingEl.style.setProperty("--ring-value", String(percent));
+  confidenceRingValueEl.textContent = safe === null ? "--" : `${percent}%`;
+}
+
+function renderPosture(data) {
+  const postureKey = data?.posture || "unknown";
+  const label = data?.postureLabel || postureDisplayLabel(postureKey);
+  const confidence = Number(data?.confidence);
+  const samples = Number(data?.samplesUsed);
+
+  postureLabelEl.textContent = label;
+  postureBadgeEl.textContent = label;
+  postureSummaryEl.textContent = POSTURE_SUMMARY_MAP[postureKey] || POSTURE_SUMMARY_MAP.unknown;
+
+  postureConfidenceEl.textContent = Number.isFinite(confidence)
+    ? `${Math.round(confidence * 100)}%`
+    : "--";
+
+  postureSamplesOverviewEl.textContent = Number.isFinite(samples) ? String(samples) : "--";
+  postureStableEl.textContent = data?.stable ? "穩定" : "過渡中 / 移動中";
+
+  applyPostureClass(coreStatusCardEl, postureKey);
+  applyPostureClass(postureBadgeEl, postureKey);
+
+  renderConfidenceRing(confidence);
+}
+
+function setProgressBar(barEl, textEl, score) {
+  const safeScore = clamp(Math.round(score), 0, 100);
+  barEl.style.width = `${safeScore}%`;
+  textEl.textContent = `${safeScore}%`;
+
+  barEl.classList.remove("score-good", "score-mid", "score-low");
+  if (safeScore >= 75) {
+    barEl.classList.add("score-good");
+  } else if (safeScore >= 45) {
+    barEl.classList.add("score-mid");
+  } else {
+    barEl.classList.add("score-low");
+  }
+}
+
+function renderSystemStatus(data) {
+  const level = String(data?.level || "info").toUpperCase();
+  const wifiConnected = data?.wifiConnected;
+  const httpFailCount = Number(data?.httpFailCount || 0);
+  const dhtFailCount = Number(data?.dhtFailCount || 0);
+  const freeHeap = Number(data?.freeHeap);
+
+  systemLevelBadgeEl.textContent = level;
+  systemLevelBadgeEl.classList.toggle("badge-warn", level === "WARN" || level === "WARNING");
+  systemLevelBadgeEl.classList.toggle("badge-danger", level === "ERROR");
+
+  systemMessageEl.textContent = data?.message || "尚未取得 system status";
+  wifiStatusEl.textContent = wifiConnected === null ? "--" : wifiConnected ? "Connected" : "Disconnected";
+  httpFailCountEl.textContent = Number.isFinite(httpFailCount) ? String(httpFailCount) : "--";
+  dhtFailCountEl.textContent = Number.isFinite(dhtFailCount) ? String(dhtFailCount) : "--";
+  freeHeapEl.textContent = Number.isFinite(freeHeap) ? `${freeHeap.toLocaleString()} bytes` : "--";
+
+  const transmissionScore = (wifiConnected === false ? 35 : 80) - httpFailCount * 12;
+  const sensorScore = 92 - dhtFailCount * 14;
+
+  setProgressBar(transmissionScoreBarEl, transmissionScoreTextEl, transmissionScore);
+  setProgressBar(sensorScoreBarEl, sensorScoreTextEl, sensorScore);
 }
 
 function drawLineChart(ctx, canvas, points, options) {
@@ -88,17 +216,21 @@ function drawLineChart(ctx, canvas, points, options) {
   const height = canvas.height;
 
   ctx.clearRect(0, 0, width, height);
-  ctx.fillStyle = "#f9fefd";
+
+  const bgGradient = ctx.createLinearGradient(0, 0, 0, height);
+  bgGradient.addColorStop(0, "rgba(34, 46, 80, 0.16)");
+  bgGradient.addColorStop(1, "rgba(10, 16, 30, 0.26)");
+  ctx.fillStyle = bgGradient;
   ctx.fillRect(0, 0, width, height);
 
   if (!points.length) {
-    ctx.fillStyle = "#4d6d6d";
-    ctx.font = "16px Segoe UI";
-    ctx.fillText(options.emptyText, 24, 40);
+    ctx.fillStyle = "#a5b2d1";
+    ctx.font = "16px 'Segoe UI'";
+    ctx.fillText(options.emptyText, 22, 38);
     return;
   }
 
-  const padding = { left: 56, right: 16, top: 16, bottom: 34 };
+  const padding = { left: 56, right: 16, top: 18, bottom: 34 };
   const plotW = width - padding.left - padding.right;
   const plotH = height - padding.top - padding.bottom;
 
@@ -109,7 +241,7 @@ function drawLineChart(ctx, canvas, points, options) {
   const maxY = Math.max(...ys);
   const yRange = Math.max(maxY - minY, 1);
 
-  ctx.strokeStyle = "#d4e5e1";
+  ctx.strokeStyle = "rgba(157, 177, 220, 0.24)";
   ctx.lineWidth = 1;
   for (let i = 0; i <= 4; i += 1) {
     const y = padding.top + (plotH * i) / 4;
@@ -119,9 +251,8 @@ function drawLineChart(ctx, canvas, points, options) {
     ctx.stroke();
   }
 
-  ctx.strokeStyle = options.lineColor;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
+  const areaPath = new Path2D();
+  const linePath = new Path2D();
 
   points.forEach((point, idx) => {
     const xRate = maxX === minX ? 0.5 : (point.x - minX) / (maxX - minX);
@@ -130,16 +261,32 @@ function drawLineChart(ctx, canvas, points, options) {
     const y = padding.top + (1 - yRate) * plotH;
 
     if (idx === 0) {
-      ctx.moveTo(x, y);
+      linePath.moveTo(x, y);
+      areaPath.moveTo(x, padding.top + plotH);
+      areaPath.lineTo(x, y);
     } else {
-      ctx.lineTo(x, y);
+      linePath.lineTo(x, y);
+      areaPath.lineTo(x, y);
+    }
+
+    if (idx === points.length - 1) {
+      areaPath.lineTo(x, padding.top + plotH);
+      areaPath.closePath();
     }
   });
 
-  ctx.stroke();
+  const areaGradient = ctx.createLinearGradient(0, padding.top, 0, padding.top + plotH);
+  areaGradient.addColorStop(0, options.fillColor);
+  areaGradient.addColorStop(1, "rgba(80, 126, 255, 0.02)");
+  ctx.fillStyle = areaGradient;
+  ctx.fill(areaPath);
 
-  ctx.fillStyle = "#103a3a";
-  ctx.font = "12px Segoe UI";
+  ctx.strokeStyle = options.lineColor;
+  ctx.lineWidth = 2.3;
+  ctx.stroke(linePath);
+
+  ctx.fillStyle = "#d4ddfa";
+  ctx.font = "12px 'Segoe UI'";
   ctx.fillText(`${maxY.toFixed(1)}${options.unit}`, 8, padding.top + 4);
   ctx.fillText(`${minY.toFixed(1)}${options.unit}`, 8, height - padding.bottom + 4);
 
@@ -165,50 +312,78 @@ function renderEnvCharts(items) {
     .filter((p) => Number.isFinite(p.y));
 
   drawLineChart(tempCtx, tempCanvas, tempPoints, {
-    unit: "°C",
-    lineColor: "#1f9d8d",
+    unit: "degC",
+    lineColor: "#54e4c5",
+    fillColor: "rgba(84, 228, 197, 0.24)",
     emptyText: "這段時間沒有有效溫度資料"
   });
 
   drawLineChart(humidityCtx, humidityCanvas, humidityPoints, {
     unit: "%",
-    lineColor: "#0f6f8f",
+    lineColor: "#69a7ff",
+    fillColor: "rgba(105, 167, 255, 0.25)",
     emptyText: "這段時間沒有有效濕度資料"
   });
 }
 
-function clearPostureClasses(el) {
-  if (!el) return;
-  POSTURE_KEYS.forEach((key) => el.classList.remove(`posture-${key}`));
-}
+function renderPostureDistribution(items) {
+  const counts = {};
+  POSTURE_KEYS.forEach((key) => {
+    counts[key] = 0;
+  });
 
-function applyPostureClass(el, postureKey) {
-  if (!el) return;
-  const key = POSTURE_KEYS.includes(postureKey) ? postureKey : "unknown";
-  clearPostureClasses(el);
-  el.classList.add(`posture-${key}`);
-}
+  items.forEach((item) => {
+    const key = POSTURE_KEYS.includes(item.posture) ? item.posture : "unknown";
+    counts[key] += 1;
+  });
 
-function renderPosture(data) {
-  const postureKey = data?.posture || "unknown";
-  const label = data?.postureLabel || "判定中";
-  const confidence = Number(data?.confidence);
-  const confidenceLabel = Number.isFinite(confidence) ? `${Math.round(confidence * 100)}%` : "--";
+  const total = items.length;
+  distributionTotalEl.textContent = total ? `共 ${total} 筆` : "目前無姿態歷史";
 
-  postureLabelEl.textContent = label;
-  postureBadgeEl.textContent = label;
-  postureMainEl.textContent = label;
-  postureConfidenceEl.textContent = confidenceLabel;
-  postureSamplesEl.textContent = Number.isFinite(Number(data?.samplesUsed)) ? String(data.samplesUsed) : "--";
-  postureSamplesOverviewEl.textContent = postureSamplesEl.textContent;
-  postureStableEl.textContent = data?.stable ? "穩定" : "判定中 / 移動中";
-  postureSummaryEl.textContent = POSTURE_SUMMARY_MAP[postureKey] || POSTURE_SUMMARY_MAP.unknown;
+  const sorted = Object.entries(counts)
+    .filter(([, value]) => value > 0)
+    .sort((a, b) => b[1] - a[1]);
 
-  applyPostureClass(coreStatusCardEl, postureKey);
-  applyPostureClass(postureBadgeEl, postureKey);
-  applyPostureClass(postureMainEl, postureKey);
+  if (!sorted.length) {
+    postureDistributionEl.innerHTML = '<p class="muted">尚無資料可分析</p>';
+    postureHistoryMainEl.textContent = "--";
+    return;
+  }
 
-  postureRawEl.textContent = JSON.stringify(data || {}, null, 2);
+  postureDistributionEl.innerHTML = "";
+
+  sorted.forEach(([key, count]) => {
+    const ratio = total ? Math.round((count / total) * 100) : 0;
+
+    const row = document.createElement("div");
+    row.className = "distribution-row";
+
+    const label = document.createElement("p");
+    label.className = "distribution-label";
+    label.textContent = postureDisplayLabel(key);
+
+    const values = document.createElement("p");
+    values.className = "distribution-value";
+    values.textContent = `${count} (${ratio}%)`;
+
+    const track = document.createElement("div");
+    track.className = "distribution-track";
+
+    const bar = document.createElement("div");
+    bar.className = "distribution-bar";
+    bar.style.width = `${ratio}%`;
+    bar.style.backgroundColor = POSTURE_META[key]?.color || "#8791a8";
+
+    track.appendChild(bar);
+    row.appendChild(label);
+    row.appendChild(values);
+    row.appendChild(track);
+
+    postureDistributionEl.appendChild(row);
+  });
+
+  const top = sorted[0];
+  postureHistoryMainEl.textContent = `${postureDisplayLabel(top[0])} (${Math.round((top[1] / total) * 100)}%)`;
 }
 
 function renderPostureTimeline(items, rangeLabel) {
@@ -220,35 +395,39 @@ function renderPostureTimeline(items, rangeLabel) {
     empty.className = "timeline-empty";
     empty.textContent = "目前尚無可視化資料";
     postureTimelineEl.appendChild(empty);
+    renderPostureDistribution([]);
+    dataFlowRateEl.textContent = "--";
     return;
   }
 
   const lastItems = items.slice(-80);
-  const counts = {};
 
   lastItems.forEach((item) => {
     const key = POSTURE_KEYS.includes(item.posture) ? item.posture : "unknown";
-    counts[key] = (counts[key] || 0) + 1;
-
     const segment = document.createElement("div");
     segment.className = `timeline-segment posture-${key}`;
-    segment.title = `${toLocalString(item.timestamp)} | ${item.postureLabel || key} | 信心 ${Math.round((Number(item.confidence) || 0) * 100)}%`;
+    segment.title = `${toLocalString(item.timestamp)} | ${item.postureLabel || postureDisplayLabel(key)} | 信心 ${Math.round((Number(item.confidence) || 0) * 100)}%`;
     postureTimelineEl.appendChild(segment);
   });
 
-  const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-  const top = sorted[0];
-  const topLabel = top ? `${top[0]}: ${top[1]}筆` : "";
-  postureTimelineSummaryEl.textContent = `${rangeLabel || "最近區間"} | 共 ${lastItems.length} 筆 | 主要狀態 ${topLabel}`;
+  postureTimelineSummaryEl.textContent = `${rangeLabel || "最近區間"} | 共 ${lastItems.length} 筆`;
+  renderPostureDistribution(lastItems);
+
+  const rangeMeta = getCurrentRangeMeta();
+  const rangeMinutes = Number(rangeMeta?.minutes) || Number(lastItems.length) || 1;
+  const rate = lastItems.length / rangeMinutes;
+  dataFlowRateEl.textContent = `${rate.toFixed(2)} 筆/分鐘`;
 }
 
 function renderHomeSnapshot() {
   const snapshot = {
     latestSensorData: state.latestSensorData,
+    latestSystemStatus: state.latestSystemStatus,
     postureCurrent: state.postureCurrent,
     selectedRange: state.selectedRange,
     historyCount: state.latestHistory.length,
-    postureHistoryCount: state.postureHistory.length
+    postureHistoryCount: state.postureHistory.length,
+    refreshedAt: new Date().toISOString()
   };
   homeApiSnapshotEl.textContent = JSON.stringify(snapshot, null, 2);
 }
@@ -265,8 +444,10 @@ function setActiveRange(rangeKey) {
 
   const selected = state.ranges.find((item) => item.key === rangeKey);
   const label = selected?.label || rangeKey;
-  tempChartTitleEl.textContent = `溫度趨勢（${label}）`;
-  humidityChartTitleEl.textContent = `濕度趨勢（${label}）`;
+
+  heroRangeChipEl.textContent = `分析區間: ${label}`;
+  tempChartTitleEl.textContent = `溫度趨勢 (${label})`;
+  humidityChartTitleEl.textContent = `濕度趨勢 (${label})`;
 }
 
 function renderRangeButtons(ranges) {
@@ -311,7 +492,7 @@ async function fetchRangeConfig() {
     renderRangeButtons(ranges);
   } catch (error) {
     console.error("讀取時間範圍設定失敗:", error);
-    state.ranges = [{ key: "4h", label: "最近 4 小時" }];
+    state.ranges = [{ key: "4h", label: "最近 4 小時", minutes: 240 }];
     state.selectedRange = "4h";
     renderRangeButtons(state.ranges);
   }
@@ -329,6 +510,19 @@ async function fetchLatestAndRender() {
     updateOnlineStatus(data?.timestamp);
   } catch (error) {
     console.error("讀取最新資料失敗:", error);
+  }
+}
+
+async function fetchSystemStatusAndRender() {
+  try {
+    const response = await fetch("/api/latest-system-status");
+    const data = await response.json();
+    state.latestSystemStatus = data;
+    renderSystemStatus(data);
+  } catch (error) {
+    console.error("讀取 system status 失敗:", error);
+    state.latestSystemStatus = null;
+    renderSystemStatus(null);
   }
 }
 
@@ -371,25 +565,10 @@ async function fetchPostureHistoryAndRender() {
   }
 }
 
-function initTabs() {
-  const tabButtons = Array.from(document.querySelectorAll(".tab"));
-  const tabPanels = Array.from(document.querySelectorAll("[data-tab-panel]"));
-
-  tabButtons.forEach((button) => {
-    button.addEventListener("click", () => {
-      const tab = button.dataset.tab;
-
-      tabButtons.forEach((item) => item.classList.toggle("active", item === button));
-      tabPanels.forEach((panel) => {
-        panel.classList.toggle("active", panel.dataset.tabPanel === tab);
-      });
-    });
-  });
-}
-
 async function refreshAll() {
   await Promise.all([
     fetchLatestAndRender(),
+    fetchSystemStatusAndRender(),
     fetchPostureAndRender(),
     fetchHistoryAndRender(),
     fetchPostureHistoryAndRender()
@@ -398,12 +577,15 @@ async function refreshAll() {
 }
 
 async function bootstrap() {
-  initTabs();
   await fetchRangeConfig();
   await refreshAll();
 
   setInterval(async () => {
-    await Promise.all([fetchLatestAndRender(), fetchPostureAndRender()]);
+    await Promise.all([
+      fetchLatestAndRender(),
+      fetchSystemStatusAndRender(),
+      fetchPostureAndRender()
+    ]);
     renderHomeSnapshot();
   }, 2000);
 

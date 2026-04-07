@@ -3,41 +3,47 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>智慧奶嘴 Debug</title>
+  <title>智慧奶嘴 Debug Console</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <main class="debug-shell">
-    <header class="hero">
-      <h1>Debug Console</h1>
-      <p>查看目前 API 內容、姿態分析結果與近期歷史資料</p>
-      <a class="debug-link" href="/">回到首頁 Demo</a>
+    <header class="hero-panel glass-panel panel">
+      <div>
+        <p class="eyebrow">Diagnostics</p>
+        <h1>智慧奶嘴 Debug Console</h1>
+        <p class="hero-subtitle">檢視 API raw payload、系統狀態與最近歷史資料，供現場除錯與資料驗證使用。</p>
+      </div>
+      <div class="hero-actions">
+        <div class="status-chip" id="debugRefreshInfo">刷新中...</div>
+        <a class="debug-link" href="/">回到監測主頁</a>
+      </div>
     </header>
 
     <section class="debug-grid">
-      <article class="panel">
+      <article class="panel glass-panel">
         <h2>最新 raw data</h2>
         <pre id="rawData">載入中...</pre>
       </article>
 
-      <article class="panel">
+      <article class="panel glass-panel">
         <h2>最新 system status</h2>
         <pre id="systemStatus">載入中...</pre>
       </article>
 
-      <article class="panel">
-        <h2>姿態分析（current）</h2>
+      <article class="panel glass-panel">
+        <h2>姿態分析 (current)</h2>
         <pre id="postureCurrent">載入中...</pre>
       </article>
 
-      <article class="panel">
-        <h2>姿態歷史（history）</h2>
+      <article class="panel glass-panel">
+        <h2>姿態歷史 (history)</h2>
         <pre id="postureHistory">載入中...</pre>
       </article>
     </section>
 
-    <section class="panel">
-      <h2>最近歷史資料（最多 20 筆）</h2>
+    <section class="panel glass-panel">
+      <h2>最近歷史資料 (最多 20 筆)</h2>
       <div class="table-wrap">
         <table>
           <thead>

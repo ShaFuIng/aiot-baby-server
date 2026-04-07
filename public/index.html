@@ -3,120 +3,171 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>智慧奶嘴 Demo</title>
+  <title>智慧奶嘴睡姿與環境即時監測系統</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <main class="demo-shell">
-    <header class="hero">
-      <h1>智慧奶嘴 即時 Demo</h1>
-      <p>本地 ESP32 即時資料與姿態分析</p>
-      <a class="debug-link" href="/debug">前往 Debug 頁面</a>
+  <main class="dashboard-shell">
+    <header class="hero-panel glass-panel">
+      <div>
+        <p class="eyebrow">ESP32 Localhost:3000 Realtime Demo</p>
+        <h1>智慧奶嘴睡姿與環境即時監測系統</h1>
+        <p class="hero-subtitle">整合姿態辨識、溫濕度感測與連線健康度，提供可即時展示的 IoT 監測儀表板。</p>
+      </div>
+      <div class="hero-actions">
+        <div class="status-chip" id="heroOnlineChip">資料流判定中</div>
+        <div class="status-chip status-chip-subtle" id="heroRangeChip">區間載入中</div>
+        <a class="debug-link" href="/debug">Debug Console</a>
+      </div>
     </header>
 
-    <section class="tabs" id="tabButtons">
-      <button class="tab active" type="button" data-tab="overview">總覽</button>
-      <button class="tab" type="button" data-tab="env">溫濕度</button>
-      <button class="tab" type="button" data-tab="posture">姿態 / 動作</button>
-      <button class="tab" type="button" data-tab="debug">Debug</button>
+    <section class="panel control-panel glass-panel">
+      <div>
+        <h2>時間區間</h2>
+        <p class="muted">切換分析範圍後，趨勢圖與姿態統計會即時更新。</p>
+      </div>
+      <div id="rangeButtons" class="range-buttons"></div>
     </section>
 
-    <section class="tab-panel active" data-tab-panel="overview">
-      <article id="coreStatusCard" class="panel core-status posture-unknown">
-        <div class="core-status-head">
-          <h2>核心姿態狀態</h2>
+    <section class="kpi-grid">
+      <article class="panel metric-card glass-panel">
+        <p class="metric-title">即時溫度</p>
+        <p class="metric-main"><span id="temperature">--</span><span class="unit">degC</span></p>
+      </article>
+      <article class="panel metric-card glass-panel">
+        <p class="metric-title">即時濕度</p>
+        <p class="metric-main"><span id="humidity">--</span><span class="unit">%</span></p>
+      </article>
+      <article class="panel metric-card glass-panel">
+        <p class="metric-title">連線狀態</p>
+        <p id="onlineStatus" class="metric-main">離線</p>
+      </article>
+      <article class="panel metric-card glass-panel">
+        <p class="metric-title">姿態信心值</p>
+        <p id="postureConfidence" class="metric-main">--</p>
+      </article>
+      <article class="panel metric-card glass-panel">
+        <p class="metric-title">分析樣本數</p>
+        <p id="postureSamplesOverview" class="metric-main">--</p>
+      </article>
+      <article class="panel metric-card glass-panel">
+        <p class="metric-title">最後更新</p>
+        <p id="lastUpdate" class="metric-main metric-time">--</p>
+      </article>
+    </section>
+
+    <section class="main-grid">
+      <article id="coreStatusCard" class="panel core-status glass-panel posture-unknown">
+        <div class="panel-header">
+          <h2>核心姿態判定</h2>
           <span id="postureBadge" class="status-badge posture-unknown">判定中</span>
         </div>
-        <p id="postureLabel" class="core-posture">判定中</p>
-        <p id="postureSummary" class="core-summary">等待足夠且穩定的姿態資料中</p>
+        <div class="core-content">
+          <div class="confidence-ring-wrap">
+            <div class="confidence-ring" id="confidenceRing" style="--ring-value: 0">
+              <span id="confidenceRingValue">--</span>
+            </div>
+            <p class="ring-caption">姿態可信度</p>
+          </div>
+          <div class="core-text">
+            <p id="postureLabel" class="core-posture">判定中</p>
+            <p id="postureSummary" class="core-summary">等待姿態資料穩定中</p>
+            <dl class="core-details">
+              <div>
+                <dt>穩定性</dt>
+                <dd id="postureStable">--</dd>
+              </div>
+              <div>
+                <dt>歷史主態勢</dt>
+                <dd id="postureHistoryMain">--</dd>
+              </div>
+              <div>
+                <dt>資料流頻率</dt>
+                <dd id="dataFlowRate">--</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
       </article>
 
-      <section class="status-grid">
-        <article class="panel">
-          <h2>目前溫度</h2>
-          <p class="metric"><span id="temperature">--</span><span class="unit">°C</span></p>
-        </article>
-        <article class="panel">
-          <h2>目前濕度</h2>
-          <p class="metric"><span id="humidity">--</span><span class="unit">%</span></p>
-        </article>
-        <article class="panel">
-          <h2>連線狀態</h2>
-          <p id="onlineStatus" class="metric">離線</p>
-        </article>
-        <article class="panel">
-          <h2>最後更新</h2>
-          <p id="lastUpdate" class="metric small">--</p>
-        </article>
-        <article class="panel">
-          <h2>姿態信心值</h2>
-          <p id="postureConfidence" class="metric small">--</p>
-        </article>
-        <article class="panel">
-          <h2>分析樣本數</h2>
-          <p id="postureSamplesOverview" class="metric small">--</p>
-        </article>
-      </section>
+      <article class="panel system-panel glass-panel">
+        <div class="panel-header">
+          <h2>系統健康度</h2>
+          <span id="systemLevelBadge" class="status-badge">INFO</span>
+        </div>
+        <p id="systemMessage" class="system-message">尚未取得 system status</p>
+        <div class="health-grid">
+          <div>
+            <p class="health-label">WiFi</p>
+            <p id="wifiStatus" class="health-value">--</p>
+          </div>
+          <div>
+            <p class="health-label">HTTP Fail</p>
+            <p id="httpFailCount" class="health-value">--</p>
+          </div>
+          <div>
+            <p class="health-label">DHT Fail</p>
+            <p id="dhtFailCount" class="health-value">--</p>
+          </div>
+          <div>
+            <p class="health-label">Free Heap</p>
+            <p id="freeHeap" class="health-value">--</p>
+          </div>
+        </div>
+        <div class="progress-list">
+          <div class="progress-item">
+            <div class="progress-header"><span>傳輸穩定度</span><span id="transmissionScoreText">--</span></div>
+            <div class="progress-track"><div id="transmissionScoreBar" class="progress-bar"></div></div>
+          </div>
+          <div class="progress-item">
+            <div class="progress-header"><span>感測可靠度</span><span id="sensorScoreText">--</span></div>
+            <div class="progress-track"><div id="sensorScoreBar" class="progress-bar"></div></div>
+          </div>
+        </div>
+      </article>
     </section>
 
-    <section class="tab-panel" data-tab-panel="env">
-      <section class="panel control-panel">
-        <h2>時間範圍</h2>
-        <div id="rangeButtons" class="range-buttons"></div>
-      </section>
-
-      <section class="panel chart-panel">
-        <h2 id="tempChartTitle">溫度趨勢</h2>
+    <section class="visual-grid">
+      <article class="panel chart-panel glass-panel">
+        <div class="panel-header">
+          <h2 id="tempChartTitle">溫度趨勢</h2>
+          <span class="muted">Realtime</span>
+        </div>
         <canvas id="tempChart" width="920" height="280"></canvas>
-      </section>
+      </article>
 
-      <section class="panel chart-panel">
-        <h2 id="humidityChartTitle">濕度趨勢</h2>
+      <article class="panel chart-panel glass-panel">
+        <div class="panel-header">
+          <h2 id="humidityChartTitle">濕度趨勢</h2>
+          <span class="muted">Realtime</span>
+        </div>
         <canvas id="humidityChart" width="920" height="280"></canvas>
-      </section>
-    </section>
+      </article>
 
-    <section class="tab-panel" data-tab-panel="posture">
-      <section class="status-grid">
-        <article class="panel">
-          <h2>姿態判定</h2>
-          <p id="postureMain" class="metric posture-unknown">判定中</p>
-        </article>
-        <article class="panel">
-          <h2>穩定性</h2>
-          <p id="postureStable" class="metric small">--</p>
-        </article>
-        <article class="panel">
-          <h2>分析樣本數</h2>
-          <p id="postureSamples" class="metric small">--</p>
-        </article>
-      </section>
-
-      <article class="panel">
-        <div class="timeline-head">
-          <h2>姿態歷史（Timeline）</h2>
+      <article class="panel glass-panel">
+        <div class="panel-header">
+          <h2>姿態歷史時間條</h2>
           <span id="postureTimelineSummary" class="muted">載入中...</span>
         </div>
         <div id="postureTimeline" class="posture-timeline"></div>
-        <p class="timeline-legend muted">綠=仰躺/坐站、黃=側身、紅=趴著、藍=移動中、灰=判定中</p>
+        <p class="timeline-legend">綠:仰躺/坐站 黃:側身 紅:趴姿 藍:移動 灰:未知</p>
       </article>
 
-      <article class="panel">
-        <h2>姿態分析摘要</h2>
-        <pre id="postureRaw">載入中...</pre>
+      <article class="panel glass-panel">
+        <div class="panel-header">
+          <h2>姿態分佈統計</h2>
+          <span id="distributionTotal" class="muted">--</span>
+        </div>
+        <div id="postureDistribution" class="distribution-list"></div>
       </article>
     </section>
 
-    <section class="tab-panel" data-tab-panel="debug">
-      <article class="panel">
-        <h2>Debug 快速入口</h2>
-        <p class="muted">完整 raw data / system status 請使用專用 debug 頁面。</p>
-        <a class="debug-link" href="/debug">開啟 /debug</a>
-      </article>
-      <article class="panel">
-        <h2>首頁 API 摘要</h2>
-        <pre id="homeApiSnapshot">載入中...</pre>
-      </article>
+    <section class="panel debug-preview glass-panel">
+      <div class="panel-header">
+        <h2>首頁 API 快照</h2>
+        <a class="debug-link" href="/debug">前往完整 Debug 頁面</a>
+      </div>
+      <pre id="homeApiSnapshot">載入中...</pre>
     </section>
   </main>
 
