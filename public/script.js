@@ -2,12 +2,21 @@
 const humidityEl = document.getElementById("humidity");
 const statusEl = document.getElementById("onlineStatus");
 const lastUpdateEl = document.getElementById("lastUpdate");
+
+const coreStatusCardEl = document.getElementById("coreStatusCard");
 const postureLabelEl = document.getElementById("postureLabel");
+const postureBadgeEl = document.getElementById("postureBadge");
+const postureSummaryEl = document.getElementById("postureSummary");
 const postureConfidenceEl = document.getElementById("postureConfidence");
+const postureSamplesOverviewEl = document.getElementById("postureSamplesOverview");
+
 const postureMainEl = document.getElementById("postureMain");
 const postureStableEl = document.getElementById("postureStable");
 const postureSamplesEl = document.getElementById("postureSamples");
 const postureRawEl = document.getElementById("postureRaw");
+const postureTimelineEl = document.getElementById("postureTimeline");
+const postureTimelineSummaryEl = document.getElementById("postureTimelineSummary");
+
 const homeApiSnapshotEl = document.getElementById("homeApiSnapshot");
 const rangeButtonsEl = document.getElementById("rangeButtons");
 const tempChartTitleEl = document.getElementById("tempChartTitle");
@@ -18,12 +27,33 @@ const tempCtx = tempCanvas.getContext("2d");
 const humidityCanvas = document.getElementById("humidityChart");
 const humidityCtx = humidityCanvas.getContext("2d");
 
+const POSTURE_KEYS = [
+  "lying_supine",
+  "upright",
+  "side_left",
+  "side_right",
+  "prone",
+  "moving",
+  "unknown"
+];
+
+const POSTURE_SUMMARY_MAP = {
+  lying_supine: "姿態平穩，符合仰躺狀態。",
+  upright: "目前為坐姿或站姿，請持續觀察活動狀態。",
+  side_left: "目前呈左側身，建議持續留意是否維持過久。",
+  side_right: "目前呈右側身，建議持續留意是否維持過久。",
+  prone: "偵測到趴姿，屬於需要優先關注的姿態。",
+  moving: "目前動作幅度較大，系統暫以移動中處理。",
+  unknown: "訊號不足或姿態過渡中，暫時無法穩定判定。"
+};
+
 const state = {
   selectedRange: "4h",
   ranges: [],
   latestSensorData: null,
   postureCurrent: null,
-  latestHistory: []
+  latestHistory: [],
+  postureHistory: []
 };
 
 function toLocalString(ts) {
@@ -147,19 +177,69 @@ function renderEnvCharts(items) {
   });
 }
 
+function clearPostureClasses(el) {
+  if (!el) return;
+  POSTURE_KEYS.forEach((key) => el.classList.remove(`posture-${key}`));
+}
+
+function applyPostureClass(el, postureKey) {
+  if (!el) return;
+  const key = POSTURE_KEYS.includes(postureKey) ? postureKey : "unknown";
+  clearPostureClasses(el);
+  el.classList.add(`posture-${key}`);
+}
+
 function renderPosture(data) {
+  const postureKey = data?.posture || "unknown";
   const label = data?.postureLabel || "判定中";
   const confidence = Number(data?.confidence);
   const confidenceLabel = Number.isFinite(confidence) ? `${Math.round(confidence * 100)}%` : "--";
 
   postureLabelEl.textContent = label;
+  postureBadgeEl.textContent = label;
   postureMainEl.textContent = label;
   postureConfidenceEl.textContent = confidenceLabel;
+  postureSamplesEl.textContent = Number.isFinite(Number(data?.samplesUsed)) ? String(data.samplesUsed) : "--";
+  postureSamplesOverviewEl.textContent = postureSamplesEl.textContent;
   postureStableEl.textContent = data?.stable ? "穩定" : "判定中 / 移動中";
-  postureSamplesEl.textContent = Number.isFinite(Number(data?.samplesUsed))
-    ? String(data.samplesUsed)
-    : "--";
+  postureSummaryEl.textContent = POSTURE_SUMMARY_MAP[postureKey] || POSTURE_SUMMARY_MAP.unknown;
+
+  applyPostureClass(coreStatusCardEl, postureKey);
+  applyPostureClass(postureBadgeEl, postureKey);
+  applyPostureClass(postureMainEl, postureKey);
+
   postureRawEl.textContent = JSON.stringify(data || {}, null, 2);
+}
+
+function renderPostureTimeline(items, rangeLabel) {
+  postureTimelineEl.innerHTML = "";
+
+  if (!items.length) {
+    postureTimelineSummaryEl.textContent = "尚無姿態歷史資料";
+    const empty = document.createElement("div");
+    empty.className = "timeline-empty";
+    empty.textContent = "目前尚無可視化資料";
+    postureTimelineEl.appendChild(empty);
+    return;
+  }
+
+  const lastItems = items.slice(-80);
+  const counts = {};
+
+  lastItems.forEach((item) => {
+    const key = POSTURE_KEYS.includes(item.posture) ? item.posture : "unknown";
+    counts[key] = (counts[key] || 0) + 1;
+
+    const segment = document.createElement("div");
+    segment.className = `timeline-segment posture-${key}`;
+    segment.title = `${toLocalString(item.timestamp)} | ${item.postureLabel || key} | 信心 ${Math.round((Number(item.confidence) || 0) * 100)}%`;
+    postureTimelineEl.appendChild(segment);
+  });
+
+  const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  const top = sorted[0];
+  const topLabel = top ? `${top[0]}: ${top[1]}筆` : "";
+  postureTimelineSummaryEl.textContent = `${rangeLabel || "最近區間"} | 共 ${lastItems.length} 筆 | 主要狀態 ${topLabel}`;
 }
 
 function renderHomeSnapshot() {
@@ -167,7 +247,8 @@ function renderHomeSnapshot() {
     latestSensorData: state.latestSensorData,
     postureCurrent: state.postureCurrent,
     selectedRange: state.selectedRange,
-    historyCount: state.latestHistory.length
+    historyCount: state.latestHistory.length,
+    postureHistoryCount: state.postureHistory.length
   };
   homeApiSnapshotEl.textContent = JSON.stringify(snapshot, null, 2);
 }
@@ -201,7 +282,8 @@ function renderRangeButtons(ranges) {
     button.addEventListener("click", async () => {
       if (state.selectedRange === range.key) return;
       setActiveRange(range.key);
-      await fetchHistoryAndRender();
+      await Promise.all([fetchHistoryAndRender(), fetchPostureHistoryAndRender()]);
+      renderHomeSnapshot();
     });
 
     rangeButtonsEl.appendChild(button);
@@ -276,6 +358,19 @@ async function fetchPostureAndRender() {
   }
 }
 
+async function fetchPostureHistoryAndRender() {
+  try {
+    const response = await fetch(`/api/posture/history?range=${encodeURIComponent(state.selectedRange)}`);
+    const data = await response.json();
+    state.postureHistory = Array.isArray(data.items) ? data.items : [];
+    renderPostureTimeline(state.postureHistory, data.label || state.selectedRange);
+  } catch (error) {
+    console.error("讀取姿態歷史失敗:", error);
+    state.postureHistory = [];
+    renderPostureTimeline([], state.selectedRange);
+  }
+}
+
 function initTabs() {
   const tabButtons = Array.from(document.querySelectorAll(".tab"));
   const tabPanels = Array.from(document.querySelectorAll("[data-tab-panel]"));
@@ -293,7 +388,12 @@ function initTabs() {
 }
 
 async function refreshAll() {
-  await Promise.all([fetchLatestAndRender(), fetchPostureAndRender(), fetchHistoryAndRender()]);
+  await Promise.all([
+    fetchLatestAndRender(),
+    fetchPostureAndRender(),
+    fetchHistoryAndRender(),
+    fetchPostureHistoryAndRender()
+  ]);
   renderHomeSnapshot();
 }
 
@@ -308,7 +408,7 @@ async function bootstrap() {
   }, 2000);
 
   setInterval(async () => {
-    await fetchHistoryAndRender();
+    await Promise.all([fetchHistoryAndRender(), fetchPostureHistoryAndRender()]);
     renderHomeSnapshot();
   }, 10000);
 }
